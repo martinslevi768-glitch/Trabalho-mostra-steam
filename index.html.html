@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dossiê de Análise — Detector de Imagem IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #EDE6D6;
+    --paper-dark: #E3DAC5;
+    --ink: #1F2A24;
+    --ink-soft: #4A5750;
+    --stamp-red: #B23A2E;
+    --stamp-green: #3F6B4A;
+    --warn-amber: #C98A2C;
+    --line: #8B8578;
+    --line-faint: rgba(139,133,120,0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Source Serif 4', Georgia, serif;
+  }
+
+  body {
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(139,133,120,0.06), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(139,133,120,0.06), transparent 40%);
+  }
+
+  /* subtle paper grain */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  /* header */
+  header.case-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 12px;
+    margin-bottom: 28px;
+  }
+
+  .case-number {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+  }
+
+  .case-number strong { color: var(--ink); }
+
+  .gear-btn {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    padding: 7px 12px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .gear-btn:hover { background: rgba(31,42,34,0.06); border-color: var(--ink); }
+  .gear-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* hero */
+  .hero h1 {
+    font-family: 'Special Elite', 'IBM Plex Mono', monospace;
+    font-weight: 400;
+    font-size: clamp(28px, 4vw, 42px);
+    line-height: 1.15;
+    margin: 0 0 10px;
+    color: var(--ink);
+  }
+
+  .hero p {
+    font-size: 16px;
+    color: var(--ink-soft);
+    max-width: 60ch;
+    margin: 0 0 32px;
+  }
+
+  /* config panel */
+  .config-panel {
+    display: none;
+    border: 1px solid var(--line);
+    background: var(--paper-dark);
+    padding: 18px 20px;
+    margin-bottom: 28px;
+    border-radius: 2px;
+  }
+  .config-panel.open { display: block; }
+
+  .config-panel h2 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin: 0 0 14px;
+    color: var(--ink-soft);
+  }
+
+  .mode-toggle {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .mode-toggle button {
+    flex: 1;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    padding: 10px 8px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink-soft);
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .mode-toggle button.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .mode-toggle button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  @media (max-width: 560px){ .field-row { grid-template-columns: 1fr; } }
+
+  .field-row label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.05em;
+    color: var(--ink-soft);
+    margin-bottom: 5px;
+  }
+
+  .field-row input {
+    width: 100%;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 2px;
+  }
+  .field-row input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+  .config-note {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  .config-note a { color: var(--ink); }
+
+  /* main grid */
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 26px;
+    align-items: start;
+  }
+  @media (max-width: 760px){ .stage { grid-template-columns: 1fr; } }
+
+  /* dropzone / photo */
+  .photo-frame {
+    position: relative;
+    border: 1px solid var(--line);
+    background: var(--paper-dark);
+    padding: 14px 14px 40px;
+    box-shadow: 0 3px 0 rgba(31,42,34,0.06);
+  }
+
+  .paperclip {
+    position: absolute;
+    top: -14px;
+    left: 24px;
+    width: 34px;
+    height: 52px;
+    opacity: 0.75;
+    z-index: 3;
+  }
+
+  .dropzone {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border: 1.5px dashed var(--line);
+    background: #DFD6C0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--ink); background: #D9CFB6; }
+  .dropzone:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .dropzone .placeholder {
+    text-align: center;
+    color: var(--ink-soft);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    padding: 20px;
+    line-height: 1.6;
+  }
+
+  .dropzone img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .photo-caption {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* stamp */
+  .stamp {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    font-family: 'Special Elite', monospace;
+    font-size: clamp(26px, 5vw, 40px);
+    letter-spacing: 0.06em;
+    padding: 10px 22px;
+    border: 4px solid currentColor;
+    border-radius: 6px;
+    text-transform: uppercase;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-10deg) scale(1.5);
+    mix-blend-mode: multiply;
+    z-index: 4;
+    white-space: nowrap;
+  }
+  .stamp.show {
+    animation: stampHit 0.42s cubic-bezier(.2,1.6,.4,1) forwards;
+  }
+  .stamp.red { color: var(--stamp-red); }
+  .stamp.green { color: var(--stamp-green); }
+
+  @keyframes stampHit {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(-16deg) scale(1.7); }
+    60% { opacity: 0.95; transform: translate(-50%, -50%) rotate(-7deg) scale(0.94); }
+    100% { opacity: 0.88; transform: translate(-50%, -50%) rotate(-9deg) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stamp.show { animation: none; opacity: 0.88; transform: translate(-50%, -50%) rotate(-9deg) scale(1); }
+  }
+
+  /* readout panel */
+  .readout {
+    border: 1px solid var(--line);
+    background: var(--paper-dark);
+    padding: 20px;
+  }
+
+  .readout h2 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line-faint);
+  }
+
+  .status-line {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-bottom: 18px;
+    min-height: 18px;
+  }
+  .status-line .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--line);
+    margin-right: 7px;
+  }
+  .status-line.active .dot { background: var(--stamp-red); animation: pulse 1s infinite; }
+  .status-line.done .dot { background: var(--stamp-green); }
+
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+
+  /* meter styled like a polygraph strip */
+  .meter {
+    margin-bottom: 18px;
+  }
+  .meter-track {
+    position: relative;
+    height: 46px;
+    border: 1px solid var(--line);
+    background: repeating-linear-gradient(
+      to right,
+      var(--paper) 0px, var(--paper) 1px,
+      transparent 1px, transparent 12px
+    ), var(--paper);
+  }
+  .meter-fill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+    background: linear-gradient(to right, var(--stamp-green), var(--warn-amber), var(--stamp-red));
+    background-size: 400px 100%;
+    opacity: 0.55;
+    transition: width 0.6s cubic-bezier(.3,.8,.3,1);
+  }
+  .meter-needle {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 2px;
+    background: var(--ink);
+    left: 0%;
+    transition: left 0.6s cubic-bezier(.3,.8,.3,1);
+  }
+  .meter-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    margin-top: 5px;
+  }
+
+  .verdict {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 18px;
+  }
+  .verdict .pct {
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .verdict .label { color: var(--ink-soft); }
+
+  .reasons {
+    list-style: none;
+    margin: 0 0 18px;
+    padding: 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.9;
+  }
+  .reasons li::before { content: "— "; color: var(--line); }
+
+  .analyze-btn {
+    width: 100%;
+    font-family: 'Special Elite', monospace;
+    font-size: 16px;
+    letter-spacing: 0.03em;
+    padding: 14px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  .analyze-btn:hover:not(:disabled) { background: #2C3B32; }
+  .analyze-btn:active:not(:disabled) { transform: scale(0.99); }
+  .analyze-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .analyze-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .demo-badge {
+    display: inline-block;
+    margin-top: 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--warn-amber);
+    border: 1px solid var(--warn-amber);
+    padding: 4px 8px;
+    border-radius: 2px;
+  }
+
+  .error-box {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--stamp-red);
+    border: 1px solid var(--stamp-red);
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+
+  footer.disclaimer {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-faint);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    line-height: 1.7;
+    max-width: 70ch;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="case-bar">
+    <div class="case-number">DOSSIÊ Nº <strong id="caseNumber">——</strong></div>
+    <button class="gear-btn" id="configToggle" aria-expanded="false" aria-controls="configPanel">⚙ CONFIGURAR</button>
+  </header>
+
+  <div class="hero">
+    <h1>Isto é real ou é IA?</h1>
+    <p>Envie uma captura de tela ou imagem. O sistema registra um parecer sobre a probabilidade de a imagem ter sido gerada por inteligência artificial — como uma perícia rápida, não uma certeza absoluta.</p>
+  </div>
+
+  <section class="config-panel" id="configPanel">
+    <h2>Ficha de configuração</h2>
+    <div class="mode-toggle" role="group" aria-label="Modo de operação">
+      <button id="modeDemo" class="active" type="button">MODO DEMONSTRAÇÃO</button>
+      <button id="modeReal" type="button">MODO REAL (API)</button>
+    </div>
+
+    <div id="apiFields" style="display:none;">
+      <div class="field-row">
+        <div>
+          <label for="apiUser">API USER (Sightengine)</label>
+          <input type="text" id="apiUser" placeholder="seu api_user" autocomplete="off" />
+        </div>
+        <div>
+          <label for="apiSecret">API SECRET (Sightengine)</label>
+          <input type="password" id="apiSecret" placeholder="seu api_secret" autocomplete="off" />
+        </div>
+      </div>
+      <p class="config-note">
+        Crie uma conta gratuita em <a href="https://sightengine.com" target="_blank" rel="noopener">sightengine.com</a> para gerar suas chaves.
+        As chaves ficam só na memória desta aba — não são salvas em nenhum lugar. Chamadas são feitas direto do navegador;
+        se a API bloquear por CORS, será necessário um pequeno servidor intermediário (proxy) para uso em produção.
+      </p>
+    </div>
+    <p class="config-note" id="demoNote">
+      No modo demonstração, o resultado é <strong>simulado</strong> — útil para testar a interface antes de configurar uma chave real.
+    </p>
+  </section>
+
+  <div class="stage">
+    <div class="photo-frame">
+      <svg class="paperclip" viewBox="0 0 34 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M9 14V38C9 43 13 46 18 46C23 46 27 43 27 38V10C27 6 24 3 20 3C16 3 13 6 13 10V34C13 36 14.5 37.5 16.5 37.5C18.5 37.5 20 36 20 34V14"
+          stroke="#1F2A24" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Enviar imagem: clique, arraste um arquivo ou cole com Ctrl+V">
+        <div class="placeholder" id="placeholder">
+          CLIQUE PARA ENVIAR<br/>
+          ou arraste a imagem aqui<br/>
+          ou pressione Ctrl+V para colar um print
+        </div>
+        <img id="previewImg" style="display:none;" alt="Imagem enviada para análise" />
+        <div class="stamp" id="stamp">AUTÊNTICO</div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" style="display:none;" />
+      <div class="photo-caption">
+        <span id="fileMeta">nenhum arquivo</span>
+        <span id="fileClear" style="cursor:pointer; text-decoration:underline; display:none;">remover</span>
+      </div>
+    </div>
+
+    <div class="readout">
+      <h2>Leitura da perícia</h2>
+
+      <div class="status-line" id="statusLine"><span class="dot"></span><span id="statusText">aguardando imagem</span></div>
+
+      <div id="errorBox" class="error-box" style="display:none;"></div>
+
+      <div class="meter">
+        <div class="meter-track">
+          <div class="meter-fill" id="meterFill"></div>
+          <div class="meter-needle" id="meterNeedle"></div>
+        </div>
+        <div class="meter-labels"><span>PROVAVELMENTE REAL</span><span>PROVAVELMENTE IA</span></div>
+      </div>
+
+      <div class="verdict" id="verdictBox" style="display:none;">
+        <span class="pct" id="verdictPct">—</span> <span class="label">de probabilidade de geração por IA</span>
+      </div>
+
+      <ul class="reasons" id="reasonsList"></ul>
+
+      <button class="analyze-btn" id="analyzeBtn" disabled>ANALISAR IMAGEM</button>
+      <div id="demoBadgeWrap"></div>
+    </div>
+  </div>
+
+  <footer class="disclaimer">
+    NOTA DA PERÍCIA: nenhum detector de imagem por IA é infalível. Prints, recompressão e edições reduzem a precisão de qualquer análise,
+    real ou automatizada. Trate o resultado como um indício, não como prova definitiva.
+  </footer>
+</div>
+
+<script>
+(function(){
+  // ====== CHAVE PRÉ-CONFIGURADA PARA ESTA APRESENTAÇÃO ======
+  // Substitua os dois valores abaixo pela sua API User e API Secret do Sightengine.
+  // Depois de colar, ninguém que abrir o app vai precisar digitar nada.
+  const PRESET_API_USER = '46890623';
+  const PRESET_API_SECRET = '7oTv7UfbL2B5Lwb4EexxBFSXpGmvFogg';
+  // ============================================================
+
+  // case number
+  const now = new Date();
+  const caseNum = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${Math.floor(1000+Math.random()*9000)}`;
+  document.getElementById('caseNumber').textContent = caseNum;
+
+  // state
+  let mode = 'demo'; // 'demo' | 'real'
+  let currentFile = null;
+  let analyzing = false;
+
+  // elements
+  const configToggle = document.getElementById('configToggle');
+  const configPanel = document.getElementById('configPanel');
+  const modeDemo = document.getElementById('modeDemo');
+  const modeReal = document.getElementById('modeReal');
+  const apiFields = document.getElementById('apiFields');
+  const demoNote = document.getElementById('demoNote');
+  const apiUserInput = document.getElementById('apiUser');
+  const apiSecretInput = document.getElementById('apiSecret');
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const placeholder = document.getElementById('placeholder');
+  const previewImg = document.getElementById('previewImg');
+  const stamp = document.getElementById('stamp');
+  const fileMeta = document.getElementById('fileMeta');
+  const fileClear = document.getElementById('fileClear');
+
+  const statusLine = document.getElementById('statusLine');
+  const statusText = document.getElementById('statusText');
+  const errorBox = document.getElementById('errorBox');
+  const meterFill = document.getElementById('meterFill');
+  const meterNeedle = document.getElementById('meterNeedle');
+  const verdictBox = document.getElementById('verdictBox');
+  const verdictPct = document.getElementById('verdictPct');
+  const reasonsList = document.getElementById('reasonsList');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const demoBadgeWrap = document.getElementById('demoBadgeWrap');
+
+  // pré-preencher chaves e já iniciar em modo real, se as chaves foram configuradas
+  const keysConfigured = PRESET_API_USER !== 'COLE_SEU_API_USER_AQUI' && PRESET_API_SECRET !== 'COLE_SEU_API_SECRET_AQUI';
+  if (keysConfigured) {
+    apiUserInput.value = PRESET_API_USER;
+    apiSecretInput.value = PRESET_API_SECRET;
+    apiUserInput.readOnly = true;
+    apiSecretInput.readOnly = true;
+    apiUserInput.style.opacity = '0.6';
+    apiSecretInput.style.opacity = '0.6';
+    const presetNote = document.createElement('p');
+    presetNote.className = 'config-note';
+    presetNote.style.color = 'var(--stamp-green)';
+    presetNote.textContent = '✓ Chave já configurada para esta apresentação — nada a fazer aqui.';
+    apiFields.appendChild(presetNote);
+    setMode('real');
+  }
+
+  // config panel toggle
+  configToggle.addEventListener('click', () => {
+    const open = configPanel.classList.toggle('open');
+    configToggle.setAttribute('aria-expanded', String(open));
+  });
+
+  modeDemo.addEventListener('click', () => setMode('demo'));
+  modeReal.addEventListener('click', () => setMode('real'));
+
+  function setMode(m){
+    mode = m;
+    modeDemo.classList.toggle('active', m === 'demo');
+    modeReal.classList.toggle('active', m === 'real');
+    apiFields.style.display = m === 'real' ? 'block' : 'none';
+    demoNote.style.display = m === 'demo' ? 'block' : 'none';
+    resetResult();
+  }
+
+  // file handling
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  document.addEventListener('paste', (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.indexOf('image') !== -1) {
+        const file = item.getAsFile();
+        if (file) handleFile(file);
+        break;
+      }
+    }
+  });
+
+  fileClear.addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearFile();
+  });
+
+  function handleFile(file){
+    if (!file.type.startsWith('image/')) return;
+    currentFile = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    previewImg.style.display = 'block';
+    placeholder.style.display = 'none';
+    fileMeta.textContent = `${file.name || 'print colado'} · ${(file.size/1024).toFixed(0)} KB`;
+    fileClear.style.display = 'inline';
+    analyzeBtn.disabled = false;
+    resetResult();
+  }
+
+  function clearFile(){
+    currentFile = null;
+    previewImg.src = '';
+    previewImg.style.display = 'none';
+    placeholder.style.display = 'block';
+    fileMeta.textContent = 'nenhum arquivo';
+    fileClear.style.display = 'none';
+    analyzeBtn.disabled = true;
+    resetResult();
+  }
+
+  function resetResult(){
+    stamp.classList.remove('show', 'red', 'green');
+    verdictBox.style.display = 'none';
+    reasonsList.innerHTML = '';
+    meterFill.style.width = '0%';
+    meterNeedle.style.left = '0%';
+    errorBox.style.display = 'none';
+    statusLine.className = 'status-line';
+    statusText.textContent = currentFile ? 'pronto para analisar' : 'aguardando imagem';
+    demoBadgeWrap.innerHTML = '';
+  }
+
+  analyzeBtn.addEventListener('click', async () => {
+    if (!currentFile || analyzing) return;
+    analyzing = true;
+    analyzeBtn.disabled = true;
+    resetResult();
+    statusLine.classList.add('active');
+    statusText.textContent = 'analisando imagem…';
+    errorBox.style.display = 'none';
+
+    try {
+      let score, reasons;
+      if (mode === 'demo') {
+        await sleep(1100 + Math.random()*700);
+        ({ score, reasons } = simulateResult());
+      } else {
+        ({ score, reasons } = await realAnalysis(currentFile));
+      }
+      renderVerdict(score, reasons);
+    } catch (err) {
+      statusLine.classList.remove('active');
+      statusText.textContent = 'falha na análise';
+      errorBox.style.display = 'block';
+      errorBox.textContent = 'Erro: ' + (err && err.message ? err.message : 'não foi possível concluir a análise. Verifique as chaves de API e a conexão, ou tente o modo demonstração.');
+    } finally {
+      analyzing = false;
+      analyzeBtn.disabled = !currentFile;
+    }
+  });
+
+  function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  function simulateResult(){
+    const score = Math.random();
+    const pool = score > 0.5 ? [
+      'padrão de ruído consistente com modelos de difusão',
+      'suavização de bordas típica de upscaling por IA',
+      'textura de pele/superfície excessivamente uniforme',
+      'inconsistência de iluminação entre elementos da cena',
+      'ausência de metadados EXIF originais'
+    ] : [
+      'ruído de sensor irregular, condizente com câmera real',
+      'metadados EXIF presentes e consistentes',
+      'imperfeições naturais de compressão em múltiplos níveis',
+      'variação de foco condizente com lente física',
+      'padrão de grão fotográfico não sintético'
+    ];
+    const reasons = shuffle(pool).slice(0, 3);
+    return { score, reasons };
+  }
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  async function realAnalysis(file){
+    const apiUser = apiUserInput.value.trim();
+    const apiSecret = apiSecretInput.value.trim();
+    if (!apiUser || !apiSecret) {
+      throw new Error('preencha API USER e API SECRET no painel de configuração, ou use o modo demonstração.');
+    }
+    const form = new FormData();
+    form.append('media', file);
+    form.append('models', 'genai');
+    form.append('api_user', apiUser);
+    form.append('api_secret', apiSecret);
+
+    const resp = await fetch('https://api.sightengine.com/1.0/check.json', {
+      method: 'POST',
+      body: form
+    });
+
+    if (!resp.ok) {
+      throw new Error(`a API respondeu com status ${resp.status}. Verifique suas chaves.`);
+    }
+    const data = await resp.json();
+    if (data.status === 'failure') {
+      throw new Error((data.error && data.error.message) || 'a API recusou a requisição.');
+    }
+    const score = data && data.type && typeof data.type.ai_generated === 'number' ? data.type.ai_generated : null;
+    if (score === null) {
+      throw new Error('resposta da API em formato inesperado.');
+    }
+    return { score, reasons: ['resultado obtido da API Sightengine (modelo genai)'] };
+  }
+
+  function renderVerdict(score, reasons){
+    const pct = Math.round(score * 100);
+    statusLine.classList.remove('active');
+    statusLine.classList.add('done');
+    statusText.textContent = 'análise concluída';
+
+    meterFill.style.width = pct + '%';
+    meterNeedle.style.left = pct + '%';
+
+    verdictBox.style.display = 'block';
+    verdictPct.textContent = pct + '%';
+
+    reasonsList.innerHTML = '';
+    reasons.forEach(r => {
+      const li = document.createElement('li');
+      li.textContent = r;
+      reasonsList.appendChild(li);
+    });
+
+    const isAI = score > 0.5;
+    stamp.textContent = isAI ? 'SINTÉTICO' : 'AUTÊNTICO';
+    stamp.classList.remove('red', 'green');
+    stamp.classList.add(isAI ? 'red' : 'green');
+    // restart animation
+    stamp.classList.remove('show');
+    void stamp.offsetWidth;
+    stamp.classList.add('show');
+
+    if (mode === 'demo') {
+      demoBadgeWrap.innerHTML = '<span class="demo-badge">RESULTADO SIMULADO — MODO DEMONSTRAÇÃO</span>';
+    } else {
+      demoBadgeWrap.innerHTML = '';
+    }
+  }
+})();
+</script>
+</body>
+</html>
